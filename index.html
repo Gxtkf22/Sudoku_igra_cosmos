@@ -1,0 +1,582 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🚀 Космическое Судоку</title>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Exo+2:wght@300;400;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --neon-cyan:   #00e5ff;
+  --neon-purple: #c800ff;
+  --neon-gold:   #ffd700;
+  --cell: 74px;
+}
+
+*, *::before, *::after { margin:0; padding:0; box-sizing:border-box; }
+
+html, body {
+  width:100%; height:100vh;
+  overflow:hidden;
+  background:#04040f;
+  font-family:'Exo 2',sans-serif;
+  color:#fff;
+}
+
+/* ── STARFIELD ── */
+#starfield { position:fixed; inset:0; z-index:0; pointer-events:none; }
+
+/* ══ PAGE: single full-screen column ══ */
+.page {
+  position:relative; z-index:1;
+  height:100vh;
+  display:flex; flex-direction:column;
+  align-items:center;
+  padding:10px 20px 10px;
+  gap:8px;
+}
+
+/* ── HEADER ── */
+header { flex-shrink:0; text-align:center; }
+
+.logo-row { display:flex; align-items:center; justify-content:center; gap:10px; }
+
+.logo-icon { font-size:1.5rem; animation:spinSlow 8s linear infinite; }
+@keyframes spinSlow { from{transform:rotate(0)} to{transform:rotate(360deg)} }
+
+h1 {
+  font-family:'Orbitron',monospace;
+  font-size:clamp(1rem,2.4vw,1.65rem);
+  font-weight:900; letter-spacing:4px;
+  background:linear-gradient(90deg,var(--neon-cyan),var(--neon-purple));
+  -webkit-background-clip:text; -webkit-text-fill-color:transparent; background-clip:text;
+}
+
+.subtitle {
+  font-size:0.58rem; letter-spacing:3px;
+  color:rgba(160,180,255,0.42); text-transform:uppercase; margin-top:2px;
+}
+
+/* ── MAIN ROW ── */
+.main-area {
+  flex:1; min-height:0;
+  display:flex; gap:20px;
+  align-items:center; justify-content:center;
+  width:100%; max-width:840px;
+}
+
+/* ── GAME PANEL ── */
+.game-panel {
+  display:flex; flex-direction:column;
+  align-items:center; gap:7px; flex-shrink:0;
+}
+
+/* ── STATUS ── */
+.status-bar {
+  font-family:'Orbitron',monospace; font-size:0.58rem;
+  letter-spacing:1.5px; color:rgba(0,229,255,0.75);
+  min-height:15px; text-align:center;
+}
+
+/* ── GRID ── */
+.sudoku-wrap {
+  background:rgba(0,229,255,0.05);
+  border:2px solid rgba(0,229,255,0.28);
+  border-radius:16px; padding:8px;
+  box-shadow:0 0 0 1px rgba(200,0,255,0.12),
+             0 0 32px rgba(0,229,255,0.1),
+             inset 0 0 22px rgba(0,0,40,0.5);
+}
+
+.sudoku-grid {
+  display:grid;
+  grid-template-columns:repeat(4,var(--cell));
+  grid-template-rows:repeat(4,var(--cell));
+  gap:3px;
+}
+
+.cell {
+  width:var(--cell); height:var(--cell);
+  display:flex; align-items:center; justify-content:center;
+  font-size:1.75rem; border-radius:9px; cursor:pointer;
+  transition:background .13s,transform .13s,box-shadow .13s;
+  background:rgba(255,255,255,0.04);
+  border:1.5px solid rgba(0,229,255,0.16);
+  user-select:none;
+}
+
+.cell[data-c="1"] { border-right:3px solid rgba(0,229,255,0.5); margin-right:1px; }
+.cell[data-r="1"] { border-bottom:3px solid rgba(0,229,255,0.5); margin-bottom:1px; }
+
+.cell:not(.fixed):hover {
+  background:rgba(0,229,255,0.11); transform:scale(1.07);
+  box-shadow:0 0 12px rgba(0,229,255,0.28); z-index:2;
+}
+.cell.fixed { background:rgba(0,80,180,0.16); cursor:default; border-color:rgba(0,180,255,0.28); }
+.cell.selected {
+  background:rgba(0,229,255,0.17)!important; border-color:var(--neon-cyan)!important;
+  box-shadow:0 0 16px rgba(0,229,255,0.45)!important; transform:scale(1.07); z-index:3;
+}
+.cell.error-cell {
+  background:rgba(255,0,80,0.2)!important; border-color:rgba(255,0,80,0.65)!important;
+  box-shadow:0 0 12px rgba(255,0,80,0.35)!important; animation:shake .32s ease;
+}
+.cell.ok-cell { background:rgba(0,255,130,0.13)!important; border-color:rgba(0,255,130,0.45)!important; }
+
+@keyframes shake {
+  0%,100%{transform:translateX(0)} 20%{transform:translateX(-5px)}
+  40%{transform:translateX(5px)}   60%{transform:translateX(-3px)} 80%{transform:translateX(3px)}
+}
+
+/* ── PICKER ── */
+.picker-label {
+  font-size:0.56rem; letter-spacing:2px;
+  color:rgba(160,180,255,0.4); text-transform:uppercase;
+}
+
+.symbol-picker {
+  display:flex; gap:6px;
+  background:rgba(255,255,255,0.04);
+  border:1px solid rgba(0,229,255,0.18);
+  border-radius:13px; padding:6px 9px;
+}
+
+.sym-btn {
+  width:50px; height:50px; font-size:1.55rem;
+  background:rgba(255,255,255,0.04);
+  border:2px solid rgba(0,229,255,0.13);
+  border-radius:10px; cursor:pointer;
+  transition:all .17s;
+  display:flex; align-items:center; justify-content:center;
+}
+.sym-btn:hover {
+  background:rgba(0,229,255,0.11); border-color:var(--neon-cyan);
+  transform:scale(1.1); box-shadow:0 0 10px rgba(0,229,255,0.28);
+}
+.sym-btn.active {
+  background:rgba(0,229,255,0.18); border-color:var(--neon-cyan);
+  box-shadow:0 0 16px rgba(0,229,255,0.45);
+}
+.sym-btn.eraser { font-size:1.05rem; color:rgba(255,100,100,0.8); }
+.sym-btn.eraser:hover { border-color:rgba(255,100,100,0.65); background:rgba(255,50,50,0.09); }
+
+/* ── BUTTONS ── */
+.btn-row { display:flex; gap:8px; }
+
+.btn {
+  font-family:'Orbitron',monospace; font-size:0.56rem; font-weight:700;
+  letter-spacing:1.2px; padding:8px 14px;
+  border:none; border-radius:30px; cursor:pointer;
+  transition:all .2s; text-transform:uppercase;
+}
+.btn-start   { background:linear-gradient(135deg,#00c8ff,#0040dd); color:#fff; box-shadow:0 0 16px rgba(0,200,255,0.38); }
+.btn-reset   { background:rgba(255,255,255,0.06); color:rgba(180,200,255,0.82); border:1px solid rgba(0,229,255,0.22); }
+.btn-restart { background:rgba(255,255,255,0.06); color:rgba(180,200,255,0.82); border:1px solid rgba(0,229,255,0.22); }
+.btn-check   {
+  background:linear-gradient(135deg,#bf00ff,#6600cc); color:#fff;
+  font-size:0.68rem; padding:10px 26px; letter-spacing:2px;
+  box-shadow:0 0 18px rgba(191,0,255,0.38);
+}
+.btn:hover { transform:translateY(-2px); filter:brightness(1.18); }
+.btn:active { transform:translateY(0); }
+
+/* ══ RULES PANEL ══ */
+.rules-panel {
+  background:rgba(255,255,255,0.032);
+  border:1px solid rgba(0,229,255,0.16);
+  border-radius:20px; padding:14px 16px;
+  width:216px; flex-shrink:0;
+  backdrop-filter:blur(14px);
+  box-shadow:0 8px 28px rgba(0,0,0,0.38);
+  display:flex; flex-direction:column;
+}
+
+.rules-panel h2 {
+  font-family:'Orbitron',monospace; font-size:0.7rem;
+  letter-spacing:2px; color:var(--neon-cyan);
+  text-align:center; margin-bottom:11px;
+}
+
+.rule-item { display:flex; gap:8px; align-items:flex-start; margin-bottom:9px; }
+.rule-num {
+  width:20px; height:20px; border-radius:50%; flex-shrink:0;
+  background:rgba(0,229,255,0.13); border:1px solid rgba(0,229,255,0.32);
+  display:flex; align-items:center; justify-content:center;
+  font-family:'Orbitron',monospace; font-size:0.55rem; color:var(--neon-cyan);
+}
+.rule-text { font-size:0.69rem; color:rgba(180,200,255,0.78); line-height:1.48; }
+.rule-text strong { color:#fff; }
+
+.divider { border:none; border-top:1px solid rgba(0,229,255,0.1); margin:9px 0; }
+
+.legend-title {
+  font-family:'Orbitron',monospace; font-size:0.52rem;
+  letter-spacing:2px; color:rgba(160,180,255,0.38);
+  text-align:center; margin-bottom:8px; text-transform:uppercase;
+}
+
+.legend-grid { display:grid; grid-template-columns:1fr 1fr; gap:5px; }
+.legend-item {
+  display:flex; align-items:center; gap:5px;
+  background:rgba(255,255,255,0.033);
+  border:1px solid rgba(0,229,255,0.1);
+  border-radius:8px; padding:4px 7px;
+}
+.legend-icon { font-size:1rem; }
+.legend-name { font-size:0.62rem; color:rgba(180,200,255,0.62); }
+
+.tip-box {
+  margin-top:auto; padding-top:9px;
+  display:flex; gap:7px; align-items:flex-start;
+  background:rgba(0,229,255,0.05); border:1px solid rgba(0,229,255,0.11);
+  border-radius:9px; padding:8px 9px;
+}
+.tip-icon { font-size:0.95rem; flex-shrink:0; }
+.tip-text { font-size:0.63rem; color:rgba(180,200,255,0.68); line-height:1.42; }
+
+/* ══ VICTORY ══ */
+.victory-overlay {
+  display:none; position:fixed; inset:0; z-index:200;
+  background:rgba(0,0,15,0.88); backdrop-filter:blur(10px);
+  align-items:center; justify-content:center;
+}
+.victory-overlay.show { display:flex; }
+
+.victory-card {
+  background:linear-gradient(145deg,rgba(8,8,30,0.97),rgba(18,0,50,0.97));
+  border:2px solid rgba(255,215,0,0.45);
+  border-radius:26px; padding:36px 44px;
+  text-align:center; max-width:390px; width:90%;
+  box-shadow:0 0 55px rgba(255,215,0,0.26),0 0 100px rgba(191,0,255,0.16);
+  animation:cardPop .55s cubic-bezier(.34,1.56,.64,1);
+}
+@keyframes cardPop { from{transform:scale(.4) rotate(-5deg);opacity:0} to{transform:scale(1);opacity:1} }
+
+.trophy-emoji {
+  font-size:4.2rem; display:block; margin-bottom:10px;
+  animation:floatTrophy 3s ease-in-out infinite;
+  filter:drop-shadow(0 0 16px gold);
+}
+@keyframes floatTrophy { 0%,100%{transform:translateY(0) rotate(-3deg)} 50%{transform:translateY(-10px) rotate(3deg)} }
+
+.victory-title {
+  font-family:'Orbitron',monospace; font-size:1.7rem; font-weight:900; letter-spacing:3px;
+  background:linear-gradient(90deg,#ffd700,#ff8c00,#ffd700); background-size:200%;
+  -webkit-background-clip:text; -webkit-text-fill-color:transparent; background-clip:text;
+  animation:shimmer 2s linear infinite; margin-bottom:8px;
+}
+@keyframes shimmer { from{background-position:0%} to{background-position:200%} }
+
+.victory-sub { color:rgba(200,220,255,0.8); font-size:0.88rem; line-height:1.55; margin-bottom:16px; }
+
+.reward-badge {
+  display:inline-flex; align-items:center; gap:7px;
+  background:rgba(255,215,0,0.1); border:1.5px solid rgba(255,215,0,0.36);
+  border-radius:50px; padding:7px 18px; margin-bottom:14px;
+  font-family:'Orbitron',monospace; font-size:0.6rem; color:var(--neon-gold); letter-spacing:2px;
+}
+
+.stars-reward {
+  font-size:1.9rem; letter-spacing:6px; display:block; margin-bottom:20px;
+  animation:starGlow 1.2s ease-in-out infinite alternate;
+}
+@keyframes starGlow {
+  from{filter:drop-shadow(0 0 4px gold)} to{filter:drop-shadow(0 0 18px gold) drop-shadow(0 0 34px orange)}
+}
+
+.btn-play-again {
+  font-family:'Orbitron',monospace; font-size:0.72rem; font-weight:700;
+  letter-spacing:2px; padding:12px 30px;
+  background:linear-gradient(135deg,#ffd700,#ff8c00); color:#1a0500;
+  border:none; border-radius:30px; cursor:pointer;
+  transition:all .26s; box-shadow:0 0 22px rgba(255,215,0,0.38);
+  text-transform:uppercase;
+}
+.btn-play-again:hover { transform:scale(1.05); box-shadow:0 0 38px rgba(255,215,0,0.58); }
+
+.conf {
+  position:fixed; pointer-events:none; z-index:210; border-radius:50%;
+  animation:confFall linear forwards;
+}
+@keyframes confFall {
+  from{transform:translateY(-10px) rotate(0deg) scale(1);opacity:1}
+  to  {transform:translateY(105vh) rotate(720deg) scale(.4);opacity:0}
+}
+
+/* ── INTRO ── */
+.intro-screen {
+  position:fixed; inset:0; z-index:300; background:#04040f;
+  display:flex; flex-direction:column; align-items:center; justify-content:center; gap:18px;
+  transition:opacity .5s,visibility .5s;
+}
+.intro-screen.hidden { opacity:0; visibility:hidden; pointer-events:none; }
+.intro-icons { font-size:2.8rem; display:flex; gap:14px; animation:floatG 2.4s ease-in-out infinite alternate; }
+@keyframes floatG { from{transform:translateY(0)} to{transform:translateY(-14px)} }
+.intro-h1 {
+  font-family:'Orbitron',monospace; font-size:clamp(1.5rem,5vw,2.5rem); font-weight:900; letter-spacing:5px;
+  background:linear-gradient(90deg,var(--neon-cyan),var(--neon-purple));
+  -webkit-background-clip:text; -webkit-text-fill-color:transparent; background-clip:text; text-align:center;
+}
+.intro-sub { font-size:0.76rem; color:rgba(160,180,255,0.46); letter-spacing:3px; text-transform:uppercase; }
+</style>
+</head>
+<body>
+
+<canvas id="starfield"></canvas>
+
+<!-- INTRO -->
+<div class="intro-screen" id="intro">
+  <div class="intro-icons">🚀 🌙 ⭐ 🪐</div>
+  <div class="intro-h1">КОСМИЧЕСКОЕ<br>СУДОКУ</div>
+  <div class="intro-sub">Для 5 класса · Исследуй вселенную!</div>
+  <button class="btn btn-start" onclick="startGame()">🚀 НАЧАТЬ ИГРУ</button>
+</div>
+
+<!-- PAGE -->
+<div class="page">
+
+  <header>
+    <div class="logo-row">
+      <span class="logo-icon">🪐</span>
+      <h1>КОСМИЧЕСКОЕ СУДОКУ</h1>
+      <span class="logo-icon" style="animation-direction:reverse">⭐</span>
+    </div>
+    <div class="subtitle">Заполни сетку — покори галактику!</div>
+  </header>
+
+  <div class="main-area">
+
+    <!-- GAME -->
+    <div class="game-panel">
+      <div class="status-bar" id="statusBar">Нажми «Начать», чтобы начать игру! 🌌</div>
+
+      <div class="sudoku-wrap">
+        <div class="sudoku-grid" id="grid"></div>
+      </div>
+
+      <div class="picker-label">— выбери символ и нажми на клетку —</div>
+
+      <div class="symbol-picker">
+        <button class="sym-btn" data-val="1" onclick="selectSymbol(1)" title="Ракета">🚀</button>
+        <button class="sym-btn" data-val="2" onclick="selectSymbol(2)" title="Луна">🌙</button>
+        <button class="sym-btn" data-val="3" onclick="selectSymbol(3)" title="Звезда">⭐</button>
+        <button class="sym-btn" data-val="4" onclick="selectSymbol(4)" title="Планета">🪐</button>
+        <button class="sym-btn eraser" onclick="selectSymbol(0)" title="Стереть">✕</button>
+      </div>
+
+      <div class="btn-row">
+        <button class="btn btn-start"   onclick="startGame()">🚀 Начать</button>
+        <button class="btn btn-reset"   onclick="resetBoard()">🔄 Сбросить</button>
+        <button class="btn btn-restart" onclick="newPuzzle()">🌌 Новая</button>
+      </div>
+
+      <button class="btn btn-check" onclick="checkSolution()">🔭 Проверить</button>
+    </div>
+
+    <!-- RULES -->
+    <div class="rules-panel">
+      <h2>📜 ПРАВИЛА</h2>
+
+      <div class="rule-item">
+        <div class="rule-num">1</div>
+        <div class="rule-text">В каждой <strong>строке</strong> — все 4 символа без повторов!</div>
+      </div>
+      <div class="rule-item">
+        <div class="rule-num">2</div>
+        <div class="rule-text">В каждом <strong>столбце</strong> — все 4 символа без повторов!</div>
+      </div>
+      <div class="rule-item">
+        <div class="rule-num">3</div>
+        <div class="rule-text">В каждом <strong>квадрате 2×2</strong> — все 4 уникальных символа!</div>
+      </div>
+      <div class="rule-item" style="margin-bottom:0">
+        <div class="rule-num">4</div>
+        <div class="rule-text"><strong>Синие клетки</strong> — подсказки, их нельзя менять.</div>
+      </div>
+
+      <hr class="divider">
+      <div class="legend-title">объекты</div>
+      <div class="legend-grid">
+        <div class="legend-item"><span class="legend-icon">🚀</span><span class="legend-name">Ракета</span></div>
+        <div class="legend-item"><span class="legend-icon">🌙</span><span class="legend-name">Луна</span></div>
+        <div class="legend-item"><span class="legend-icon">⭐</span><span class="legend-name">Звезда</span></div>
+        <div class="legend-item"><span class="legend-icon">🪐</span><span class="legend-name">Планета</span></div>
+      </div>
+
+      <div class="tip-box" style="margin-top:12px">
+        <span class="tip-icon">💡</span>
+        <span class="tip-text">Выбери символ снизу, затем нажми пустую клетку. ✕ — стереть.</span>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- VICTORY -->
+<div class="victory-overlay" id="victoryOverlay">
+  <div class="victory-card">
+    <span class="trophy-emoji">🏆</span>
+    <div class="victory-title">ПОБЕДА!</div>
+    <div class="victory-sub">Ты — настоящий<br>космический исследователь!<br>Галактика тобой гордится!</div>
+    <div class="reward-badge">🎖️ &nbsp;МЕДАЛЬ ИССЛЕДОВАТЕЛЯ</div>
+    <span class="stars-reward">⭐⭐⭐</span><br>
+    <button class="btn-play-again" onclick="closeVictory()">🚀 Играть снова</button>
+  </div>
+</div>
+
+<script>
+/* ══ STARFIELD ══ */
+(function(){
+  const cv=document.getElementById('starfield');
+  const cx=cv.getContext('2d');
+  let W,H,stars=[],shooters=[];
+  function resize(){ W=cv.width=innerWidth; H=cv.height=innerHeight; }
+  function initStars(){
+    stars=[];
+    for(let i=0;i<180;i++) stars.push({
+      x:Math.random()*W,y:Math.random()*H,r:Math.random()*1.1+.15,
+      a:Math.random(),da:(Math.random()*.007+.002)*(Math.random()>.5?1:-1),
+      speed:Math.random()*.1+.025
+    });
+  }
+  function draw(){
+    cx.clearRect(0,0,W,H);
+    stars.forEach(s=>{
+      s.a+=s.da; if(s.a>1||s.a<.1) s.da*=-1;
+      s.y+=s.speed; if(s.y>H){s.y=0;s.x=Math.random()*W;}
+      cx.beginPath(); cx.arc(s.x,s.y,s.r,0,Math.PI*2);
+      cx.fillStyle=`rgba(200,220,255,${s.a*.5})`; cx.fill();
+    });
+    if(Math.random()<.003) shooters.push({
+      x:Math.random()*W*.7,y:Math.random()*H*.4,
+      len:Math.random()*70+35,speed:Math.random()*4+3,a:1,
+      angle:Math.PI/5+(Math.random()-.5)*.3
+    });
+    shooters=shooters.filter(s=>s.a>.02);
+    shooters.forEach(s=>{
+      s.x+=Math.cos(s.angle)*s.speed; s.y+=Math.sin(s.angle)*s.speed; s.a*=.97;
+      const g=cx.createLinearGradient(s.x,s.y,s.x-Math.cos(s.angle)*s.len,s.y-Math.sin(s.angle)*s.len);
+      g.addColorStop(0,`rgba(200,240,255,${s.a*.65})`); g.addColorStop(1,'rgba(200,240,255,0)');
+      cx.beginPath(); cx.moveTo(s.x,s.y); cx.lineTo(s.x-Math.cos(s.angle)*s.len,s.y-Math.sin(s.angle)*s.len);
+      cx.strokeStyle=g; cx.lineWidth=1.4; cx.stroke();
+    });
+    requestAnimationFrame(draw);
+  }
+  window.addEventListener('resize',()=>{resize();initStars();});
+  resize(); initStars(); draw();
+})();
+
+/* ══ GAME ══ */
+const SYMBOLS=['','🚀','🌙','⭐','🪐'];
+
+const PUZZLES=[
+  {given:[1,0,3,0,0,4,0,2,2,0,4,0,0,3,0,1], solution:[1,2,3,4,3,4,1,2,2,1,4,3,4,3,2,1]},
+  {given:[0,1,0,3,4,0,2,0,0,4,0,2,3,0,1,0], solution:[2,1,4,3,4,3,2,1,1,4,3,2,3,2,1,4]},
+  {given:[1,0,0,4,0,2,1,0,3,0,0,2,0,4,3,0], solution:[1,3,2,4,4,2,1,3,3,1,4,2,2,4,3,1]},
+  {given:[0,3,0,1,2,0,4,0,0,4,0,2,1,0,3,0], solution:[4,3,2,1,2,1,4,3,3,4,1,2,1,2,3,4]},
+  {given:[2,0,0,3,0,3,2,0,0,1,4,0,4,0,0,1], solution:[2,4,1,3,1,3,2,4,3,1,4,2,4,2,3,1]}
+];
+
+let puzzle=null,board=[],fixed=[],selCell=null,selSym=0,active=false;
+
+function buildGrid(){
+  const g=document.getElementById('grid'); g.innerHTML='';
+  for(let i=0;i<16;i++){
+    const r=Math.floor(i/4),c=i%4;
+    const d=document.createElement('div');
+    d.className='cell'; d.dataset.i=i; d.dataset.r=r; d.dataset.c=c;
+    d.addEventListener('click',()=>onCell(i));
+    g.appendChild(d);
+  }
+}
+
+function render(){
+  document.querySelectorAll('.cell').forEach((c,i)=>{
+    c.textContent=board[i]?SYMBOLS[board[i]]:'';
+    c.classList.toggle('fixed',fixed[i]);
+    c.classList.remove('error-cell','ok-cell','selected');
+    if(selCell===i) c.classList.add('selected');
+  });
+}
+
+function startGame(){
+  document.getElementById('intro').classList.add('hidden');
+  newPuzzle();
+}
+
+function newPuzzle(){
+  puzzle=PUZZLES[Math.floor(Math.random()*PUZZLES.length)];
+  board=[...puzzle.given]; fixed=board.map(v=>v!==0);
+  selCell=null; selSym=0; active=true;
+  document.querySelectorAll('.sym-btn').forEach(b=>b.classList.remove('active'));
+  buildGrid(); render();
+  setStatus('Выбери символ и нажми на пустую клетку! 🌌');
+}
+
+function resetBoard(){
+  if(!puzzle) return;
+  board=[...puzzle.given]; selCell=null;
+  document.querySelectorAll('.cell').forEach(c=>c.classList.remove('error-cell','ok-cell','selected'));
+  render(); setStatus('Сброшено! Начинай снова 🔄');
+}
+
+function onCell(i){
+  if(!active) return;
+  if(fixed[i]){ setStatus('Эту клетку нельзя изменить — она подсказка! 💡'); return; }
+  selCell=i;
+  board[i]=selSym;
+  document.querySelectorAll('.cell').forEach(c=>c.classList.remove('error-cell','ok-cell'));
+  render();
+}
+
+function selectSymbol(v){
+  selSym=v;
+  document.querySelectorAll('.sym-btn').forEach(b=>b.classList.remove('active'));
+  if(v!==0) document.querySelector(`.sym-btn[data-val="${v}"]`).classList.add('active');
+  if(selCell!==null&&!fixed[selCell]){
+    board[selCell]=v;
+    document.querySelectorAll('.cell').forEach(c=>c.classList.remove('error-cell','ok-cell'));
+    render();
+  }
+}
+
+function checkSolution(){
+  if(!active||!puzzle){ setStatus('Сначала начни игру! 🚀'); return; }
+  if(board.includes(0)){ setStatus('Сначала заполни все клетки! 🔭'); return; }
+  const sol=puzzle.solution; let ok=true;
+  document.querySelectorAll('.cell').forEach((c,i)=>{
+    c.classList.remove('error-cell','ok-cell');
+    if(!fixed[i]){ if(board[i]===sol[i]) c.classList.add('ok-cell'); else{c.classList.add('error-cell');ok=false;} }
+  });
+  if(ok) setTimeout(showVictory,420);
+  else setStatus('Есть ошибки — красные клетки неверны. Исправь их! ❌');
+}
+
+function showVictory(){
+  document.getElementById('victoryOverlay').classList.add('show');
+  launchConfetti();
+}
+function closeVictory(){
+  document.getElementById('victoryOverlay').classList.remove('show');
+  newPuzzle();
+}
+
+function launchConfetti(){
+  const cols=['#ffd700','#00e5ff','#c800ff','#ff006e','#00ff88','#fff'];
+  for(let i=0;i<70;i++) setTimeout(()=>{
+    const e=document.createElement('div'); e.className='conf';
+    const s=Math.random()*10+5;
+    e.style.cssText=`left:${Math.random()*100}vw;top:-15px;width:${s}px;height:${s}px;
+      background:${cols[Math.floor(Math.random()*cols.length)]};
+      border-radius:${Math.random()>.4?'50%':'2px'};
+      animation-duration:${Math.random()*2+2}s;animation-delay:${Math.random()*.8}s;opacity:1;`;
+    document.body.appendChild(e); setTimeout(()=>e.remove(),4000);
+  },i*38);
+}
+
+function setStatus(m){ document.getElementById('statusBar').textContent=m; }
+
+buildGrid();
+</script>
+</body>
+</html>
